@@ -11,6 +11,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { NoticeBanner } from '../../components/ui/NoticeBanner';
+import { isSafeHttpUrl } from '../../lib/evidenceTypes';
 import { formatTimestampReadable } from '../../lib/jobTypes';
 import { fetchLearningResourcesApi } from '../../lib/phase5Api';
 import { subscribeToCareerRoadmaps } from '../../lib/roadmapStore';
@@ -266,30 +267,32 @@ export function LearningResourcesPage() {
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    {bundle.officialResources.map((res) => (
-                      <a
-                        key={res.id}
-                        href={res.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-lg border border-slate-200 p-4 hover:border-blue-300 hover:bg-blue-50/20 transition-colors space-y-1.5 block"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-blue-700">
-                            {res.provider}
-                          </span>
-                          <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-700">
-                            {RESOURCE_TYPE_LABELS[res.resourceType] || res.resourceType}
-                            {res.free ? ' · Free' : ''}
-                          </span>
-                        </div>
-                        <p className="text-sm font-semibold text-slate-950 flex items-center gap-1.5">
-                          <span>{res.title}</span>
-                          <ExternalLink className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                        </p>
-                        <p className="text-xs text-slate-600 leading-relaxed">{res.description}</p>
-                      </a>
-                    ))}
+                    {bundle.officialResources
+                      .filter((res) => isSafeHttpUrl(res.url))
+                      .map((res) => (
+                        <a
+                          key={res.id}
+                          href={res.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg border border-slate-200 p-4 hover:border-blue-300 hover:bg-blue-50/20 transition-colors space-y-1.5 block"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-blue-700">
+                              {res.provider}
+                            </span>
+                            <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                              {RESOURCE_TYPE_LABELS[res.resourceType] || res.resourceType}
+                              {res.free ? ' · Free' : ''}
+                            </span>
+                          </div>
+                          <p className="text-sm font-semibold text-slate-950 flex items-center gap-1.5">
+                            <span>{res.title}</span>
+                            <ExternalLink className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                          </p>
+                          <p className="text-xs text-slate-600 leading-relaxed">{res.description}</p>
+                        </a>
+                      ))}
                   </div>
                 )}
               </div>
@@ -301,41 +304,45 @@ export function LearningResourcesPage() {
                     <Youtube className="h-4 w-4 text-red-600" aria-hidden="true" />
                     <span>YouTube Tutorials</span>
                   </h3>
-                  <a
-                    href={bundle.youtubeSearchFallbackUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline"
-                  >
-                    <span>Search YouTube for {bundle.skill}</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
+                  {isSafeHttpUrl(bundle.youtubeSearchFallbackUrl) && (
+                    <a
+                      href={bundle.youtubeSearchFallbackUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline"
+                    >
+                      <span>Search YouTube for {bundle.skill}</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  )}
                 </div>
 
                 {bundle.youtubeStatus === 'ok' && bundle.youtubeVideos.length > 0 ? (
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    {bundle.youtubeVideos.map((vid) => (
-                      <a
-                        key={vid.videoId}
-                        href={vid.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-lg border border-slate-200 p-3.5 hover:border-blue-300 hover:bg-blue-50/20 transition-colors space-y-1.5 block"
-                      >
-                        <p className="text-sm font-semibold text-slate-950 line-clamp-2">
-                          {vid.title}
-                        </p>
-                        <p className="text-xs font-medium text-slate-600">
-                          {vid.channelTitle}
-                          {vid.publishedAt
-                            ? ` · ${formatTimestampReadable(vid.publishedAt)}`
-                            : ''}
-                        </p>
-                        {vid.description && (
-                          <p className="text-xs text-slate-500 line-clamp-2">{vid.description}</p>
-                        )}
-                      </a>
-                    ))}
+                    {bundle.youtubeVideos
+                      .filter((vid) => isSafeHttpUrl(vid.url))
+                      .map((vid) => (
+                        <a
+                          key={vid.videoId}
+                          href={vid.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg border border-slate-200 p-3.5 hover:border-blue-300 hover:bg-blue-50/20 transition-colors space-y-1.5 block"
+                        >
+                          <p className="text-sm font-semibold text-slate-950 line-clamp-2">
+                            {vid.title}
+                          </p>
+                          <p className="text-xs font-medium text-slate-600">
+                            {vid.channelTitle}
+                            {vid.publishedAt
+                              ? ` · ${formatTimestampReadable(vid.publishedAt)}`
+                              : ''}
+                          </p>
+                          {vid.description && (
+                            <p className="text-xs text-slate-500 line-clamp-2">{vid.description}</p>
+                          )}
+                        </a>
+                      ))}
                   </div>
                 ) : (
                   <p className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">

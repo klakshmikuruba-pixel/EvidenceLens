@@ -13,8 +13,15 @@ interface CachedCerts {
 let cachedCerts: CachedCerts | null = null;
 let cachedProjectId: string | null = null;
 
+const CERTS_FETCH_TIMEOUT_MS = 8000;
+
 function getConfiguredProjectId(): string {
   if (cachedProjectId) return cachedProjectId;
+  const envProjectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
+  if (envProjectId) {
+    cachedProjectId = envProjectId;
+    return cachedProjectId;
+  }
   const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
   const raw = fs.readFileSync(configPath, 'utf8');
   const parsed = JSON.parse(raw) as { projectId?: string };
@@ -31,7 +38,9 @@ async function fetchGooglePublicCerts(): Promise<Record<string, string>> {
     return cachedCerts.certs;
   }
 
-  const res = await fetch(CERTS_URL);
+  const res = await fetch(CERTS_URL, {
+    signal: AbortSignal.timeout(CERTS_FETCH_TIMEOUT_MS),
+  });
   if (!res.ok) {
     throw new Error(`Failed to fetch Firebase public keys (HTTP ${res.status}).`);
   }

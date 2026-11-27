@@ -327,22 +327,24 @@ export function RoadmapTaskDetailPage() {
           <div className="space-y-4">
             {learningBundle.officialResources.length > 0 ? (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {learningBundle.officialResources.map((res) => (
-                  <a
-                    key={res.id}
-                    href={res.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-lg border border-slate-200 p-4 hover:border-blue-300 hover:bg-blue-50/20 transition-colors space-y-1 block"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-blue-700">{res.provider}</span>
-                      <ExternalLink className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                    </div>
-                    <p className="text-sm font-semibold text-slate-950">{res.title}</p>
-                    <p className="text-xs text-slate-600">{res.description}</p>
-                  </a>
-                ))}
+                {learningBundle.officialResources
+                  .filter((res) => isSafeHttpUrl(res.url))
+                  .map((res) => (
+                    <a
+                      key={res.id}
+                      href={res.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg border border-slate-200 p-4 hover:border-blue-300 hover:bg-blue-50/20 transition-colors space-y-1 block"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-blue-700">{res.provider}</span>
+                        <ExternalLink className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                      </div>
+                      <p className="text-sm font-semibold text-slate-950">{res.title}</p>
+                      <p className="text-xs text-slate-600">{res.description}</p>
+                    </a>
+                  ))}
               </div>
             ) : (
               <p className="text-xs text-slate-600">
@@ -352,15 +354,17 @@ export function RoadmapTaskDetailPage() {
 
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
               <span>{learningBundle.youtubeNotice}</span>
-              <a
-                href={learningBundle.youtubeSearchFallbackUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
-              >
-                <span>Search YouTube for {task.skill}</span>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
+              {isSafeHttpUrl(learningBundle.youtubeSearchFallbackUrl) && (
+                <a
+                  href={learningBundle.youtubeSearchFallbackUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
+                >
+                  <span>Search YouTube for {task.skill}</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              )}
             </div>
           </div>
         ) : null}

@@ -32,6 +32,7 @@ test('firestore.rules covers every collection declared in firebase-blueprint.jso
     'match /applications/{applicationId}',
     'match /roadmaps/{roadmapId}',
     'match /activity/{activityId}',
+    'match /privacyPreferences/{prefId}',
   ];
 
   for (const matcher of expectedSubcollections) {
@@ -53,7 +54,7 @@ test('firestore.rules enforces anti-shadow-field, immutability, temporal integri
   assert.match(rulesText, /allow list: if isVerifiedOwner\(uid\) && resource\.data\.uid == request\.auth\.uid;/);
 });
 
-test('firestore.rules string bounds stay synchronized with firebase-blueprint.json', () => {
+test('firestore.rules string bounds and Phase 6 rules stay synchronized with firebase-blueprint.json', () => {
   const userProps = blueprint.entities.UserProfile.properties;
   assert.ok(rulesText.includes(`isBoundedString(data.displayName, ${userProps.displayName.minLength}, ${userProps.displayName.maxLength})`));
   assert.ok(rulesText.includes(`isBoundedString(data.email, ${userProps.email.minLength}, ${userProps.email.maxLength})`));
@@ -73,4 +74,8 @@ test('firestore.rules string bounds stay synchronized with firebase-blueprint.js
   assert.ok(rulesText.includes(`isBoundedString(data.sourceName, ${savedJobProps.sourceName.minLength}, ${savedJobProps.sourceName.maxLength})`));
   assert.ok(rulesText.includes(`isBoundedString(data.descriptionSnippet, 0, ${savedJobProps.descriptionSnippet.maxLength})`));
   assert.ok(rulesText.includes('isBoundedStringList(data.requiredSkills, 25)'));
+
+  assert.ok(rulesText.includes("prefId == 'settings'"));
+  assert.ok(rulesText.includes('function isValidPrivacyPreferences(data, uid)'));
+  assert.ok(rulesText.includes('incoming().externalJobId == existing().externalJobId'));
 });

@@ -632,17 +632,104 @@ export function createApiRouter() {
     res.json(summary);
   });
 
+  router.use((_req, res) => {
+    res.status(404).json({
+      error: 'API endpoint not found.',
+      code: 'API_NOT_FOUND',
+    });
+  });
+
   return router;
 }
 
-async function startServer() {
+export function createExpressApp() {
   const app = express();
-  const port = Number(process.env.PORT) || 3000;
-  const isProd = process.env.NODE_ENV === 'production';
 
   app.disable('x-powered-by');
+
+  // Baseline security headers (preserve iframe framing compatibility for AI Studio preview)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
+
+  // Optional strict allowlist CORS for split-origin production hosting (never wildcard)
+  const allowedOrigins = new Set(
+    (process.env.ALLOWED_ORIGINS || '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter((origin) => /^https?:\/\/[^*\s]+$/i.test(origin))
+  );
+  if (allowedOrigins.size > 0) {
+    app.use('/api', (req, res, next) => {
+      const origin = req.headers.origin;
+      if (origin && allowedOrigins.has(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      }
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+      next();
+    });
+  }
+
   app.use(express.json({ limit: '1mb' }));
   app.use('/api', createApiRouter());
+
+  // Clean JSON error handler for malformed JSON bodies or unexpected API errors (never leaks stack traces)
+  app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+    if (!err) {
+      next();
+      return;
+    }
+    const statusCandidate =
+      typeof err === 'object' && err !== null && 'status' in err
+        ? Number((err as { status?: unknown }).status)
+        : 500;
+    const isSyntaxError =
+      err instanceof SyntaxError ||
+      (typeof err === 'object' &&
+        err !== null &&
+        'type' in err &&
+        (err as { type?: unknown }).type === 'entity.parse.failed');
+
+    if (req.path.startsWith('/api')) {
+      if (isSyntaxError || statusCandidate === 400) {
+        res.status(400).json({
+          error: 'Malformed JSON request body.',
+          code: 'INVALID_JSON',
+        });
+        return;
+      }
+      if (statusCandidate === 413) {
+        res.status(413).json({
+          error: 'Request payload exceeds the maximum allowed size.',
+          code: 'PAYLOAD_TOO_LARGE',
+        });
+        return;
+      }
+      res.status(500).json({
+        error: 'An unexpected server error occurred.',
+        code: 'INTERNAL_SERVER_ERROR',
+      });
+      return;
+    }
+    next(err);
+  });
+
+  return app;
+}
+
+async function startServer() {
+  const app = createExpressApp();
+  const port = Number(process.env.PORT) || 3000;
+  const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');

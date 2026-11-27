@@ -50,7 +50,7 @@ export function WorkspacePreview() {
         <div
           role="tablist"
           aria-label="Preview views"
-          className="inline-flex max-w-full overflow-x-auto items-center gap-1 rounded-lg bg-slate-200/70 p-1"
+          className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-200/70 p-1"
         >
           <button
             type="button"
@@ -194,7 +194,7 @@ export function WorkspacePreview() {
                 Format: Provider · Returned count · Deduplicated count · Retrieved timestamp
               </span>
               <span className="inline-flex items-center gap-1 font-medium text-slate-800">
-                Connected in Phase 4 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                Live provider attribution active <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
             </div>
           </div>
