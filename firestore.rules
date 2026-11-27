@@ -1,0 +1,643 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core security primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(val, maxItems) {
+      return val is list &&
+        val.size() <= maxItems &&
+        (val.size() == 0 || (val[0] is string && val[0].size() >= 1 && val[0].size() <= 80));
+    }
+
+    function isBoundedTextList(val, maxItems, maxItemLen) {
+      return val is list &&
+        val.size() <= maxItems &&
+        (val.size() == 0 || (val[0] is string && val[0].size() >= 1 && val[0].size() <= maxItemLen));
+    }
+
+    function hasParentProfile(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    // Validation blueprints synchronized with firebase-blueprint.json
+    function isValidUserProfile(data, uid) {
+      return isValidId(data.uid) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        isBoundedString(data.displayName, 1, 80) &&
+        request.auth.token.email is string &&
+        isBoundedString(data.email, 3, 254) &&
+        data.email == request.auth.token.email &&
+        data.emailVerified is bool &&
+        data.emailVerified == true &&
+        isBoundedString(data.targetRole, 0, 100) &&
+        data.experienceLevel in ['', 'student', 'fresher', 'entry_level'] &&
+        isBoundedStringList(data.preferredLocations, 10) &&
+        isBoundedStringList(data.preferredJobTypes, 5) &&
+        data.remotePreference in ['', 'any', 'remote', 'hybrid', 'onsite'] &&
+        data.onboardingCompleted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidResumeRecord(data, uid) {
+      return isValidId(data.uid) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        isBoundedString(data.fileName, 1, 180) &&
+        data.mimeType in [
+          'application/pdf',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ] &&
+        data.fileSizeBytes is int &&
+        data.fileSizeBytes > 0 &&
+        data.fileSizeBytes <= 5242880 &&
+        isBoundedStringList(data.extractedSkills, 60) &&
+        isBoundedString(data.sectionSummary, 0, 4000) &&
+        isBoundedTextList(data.education, 15, 300) &&
+        isBoundedTextList(data.projects, 20, 300) &&
+        isBoundedTextList(data.internships, 15, 300) &&
+        isBoundedTextList(data.experience, 15, 300) &&
+        isBoundedTextList(data.certifications, 20, 300) &&
+        isBoundedTextList(data.achievements, 20, 300) &&
+        isBoundedString(data.extractedTextPreview, 0, 12000) &&
+        data.retentionMode in ['structured_only', 'include_redacted_text'] &&
+        data.extractionMethod in ['deterministic', 'gemini_redacted'] &&
+        data.redactionCount is int &&
+        data.redactionCount >= 0 &&
+        data.redactionCount <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidEvidenceItem(data, uid) {
+      return isValidId(data.uid) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        isBoundedString(data.skill, 1, 80) &&
+        data.sourceSection in [
+          'technical_skills',
+          'projects',
+          'internships',
+          'experience',
+          'education',
+          'certifications',
+          'achievements',
+          'manual'
+        ] &&
+        data.evidenceType in ['project', 'internship', 'coursework', 'open_source', 'resume_bullet', 'other'] &&
+        isBoundedString(data.projectName, 0, 120) &&
+        isBoundedString(data.description, 0, 1500) &&
+        isBoundedString(data.evidenceUrl, 0, 500) &&
+        isBoundedString(data.evidenceText, 0, 1500) &&
+        data.assessmentState in ['SUPPORTED', 'CLAIMED_BUT_WEAK', 'ABSENT'] &&
+        isBoundedString(data.assessmentExplanation, 0, 600) &&
+        data.confirmationStatus in ['unreviewed', 'confirmed', 'edited'] &&
+        (data.resumeId == '' || isValidId(data.resumeId)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedJob(data, uid) {
+      return isValidId(data.uid) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        isBoundedString(data.provider, 1, 60) &&
+        isBoundedString(data.sourceName, 1, 120) &&
+        isBoundedString(data.externalJobId, 1, 160) &&
+        isBoundedString(data.title, 1, 200) &&
+        isBoundedString(data.company, 1, 160) &&
+        isBoundedString(data.location, 0, 160) &&
+        isBoundedString(data.jobType, 0, 60) &&
+        isBoundedString(data.experienceLevel, 0, 60) &&
+        isBoundedStringList(data.requiredSkills, 25) &&
+        isBoundedString(data.descriptionSnippet, 0, 1000) &&
+        isBoundedString(data.applicationUrl, 0, 1000) &&
+        isBoundedString(data.retrievedAt, 0, 64) &&
+        data.savedAt is timestamp;
+    }
+
+    function isValidJobApplication(data, uid) {
+      return isValidId(data.uid) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        isBoundedString(data.externalJobId, 0, 160) &&
+        isBoundedString(data.company, 1, 160) &&
+        isBoundedString(data.role, 1, 200) &&
+        isBoundedString(data.applicationUrl, 0, 1000) &&
+        data.status in [
+          'interested',
+          'saved',
+          'applied',
+          'assessment',
+          'interview',
+          'rejected',
+          'offer',
+          'withdrawn'
+        ] &&
+        isBoundedString(data.notes, 0, 2000) &&
+        isBoundedString(data.nextFollowUpDate, 0, 32) &&
+        isBoundedString(data.appliedAt, 0, 32) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCareerRoadmap(data, uid) {
+      return isValidId(data.uid) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        isBoundedString(data.targetRole, 1, 160) &&
+        isBoundedStringList(data.targetJobIds, 20) &&
+        data.tasks is list &&
+        data.tasks.size() <= 30 &&
+        (data.tasks.size() == 0 || data.tasks[0] is map) &&
+        data.completedTaskCount is int &&
+        data.completedTaskCount >= 0 &&
+        data.completedTaskCount <= 30 &&
+        data.totalTaskCount is int &&
+        data.totalTaskCount >= 0 &&
+        data.totalTaskCount <= 30 &&
+        data.completedTaskCount <= data.totalTaskCount &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidActivityEvent(data, uid) {
+      return isValidId(data.uid) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        isBoundedString(data.action, 1, 120) &&
+        isBoundedString(data.relatedEntity, 0, 160) &&
+        data.timestamp is timestamp;
+    }
+
+    function isValidPrivacyPreferences(data, uid) {
+      return isValidId(data.uid) &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        data.defaultResumeRetention in ['structured_only', 'include_redacted_text'] &&
+        data.allowAiProcessingByDefault is bool &&
+        data.recordActivityHistory is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    // Private user profiles (PII isolated to verified owner only)
+    match /users/{uid} {
+      allow get: if isVerifiedOwner(uid) && isValidId(uid);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(uid) &&
+        isValidId(uid) &&
+        incoming().keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'emailVerified',
+          'targetRole',
+          'experienceLevel',
+          'preferredLocations',
+          'preferredJobTypes',
+          'remotePreference',
+          'onboardingCompleted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'emailVerified',
+          'targetRole',
+          'experienceLevel',
+          'preferredLocations',
+          'preferredJobTypes',
+          'remotePreference',
+          'onboardingCompleted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(uid) &&
+        isValidId(uid) &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'targetRole',
+            'experienceLevel',
+            'preferredLocations',
+            'preferredJobTypes',
+            'remotePreference',
+            'onboardingCompleted',
+            'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'emailVerified',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedOwner(uid) && isValidId(uid);
+
+      // Resumes subcollection (immutable metadata + structured sections; delete/replace supported)
+      match /resumes/{resumeId} {
+        allow get: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(resumeId);
+        allow list: if isVerifiedOwner(uid) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(resumeId) &&
+          incoming().keys().hasAll([
+            'uid',
+            'fileName',
+            'mimeType',
+            'fileSizeBytes',
+            'extractedSkills',
+            'sectionSummary',
+            'education',
+            'projects',
+            'internships',
+            'experience',
+            'certifications',
+            'achievements',
+            'extractedTextPreview',
+            'retentionMode',
+            'extractionMethod',
+            'redactionCount',
+            'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'uid',
+            'fileName',
+            'mimeType',
+            'fileSizeBytes',
+            'extractedSkills',
+            'sectionSummary',
+            'education',
+            'projects',
+            'internships',
+            'experience',
+            'certifications',
+            'achievements',
+            'extractedTextPreview',
+            'retentionMode',
+            'extractionMethod',
+            'redactionCount',
+            'createdAt'
+          ]) &&
+          isValidResumeRecord(incoming(), uid) &&
+          incoming().createdAt == request.time &&
+          hasParentProfile(uid);
+
+        allow update: if false;
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(resumeId);
+      }
+
+      // Evidence subcollection (editable, confirmable, strictly isolated per verified UID)
+      match /evidence/{evidenceId} {
+        allow get: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(evidenceId);
+        allow list: if isVerifiedOwner(uid) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(evidenceId) &&
+          incoming().keys().hasAll([
+            'uid',
+            'skill',
+            'sourceSection',
+            'evidenceType',
+            'projectName',
+            'description',
+            'evidenceUrl',
+            'evidenceText',
+            'assessmentState',
+            'assessmentExplanation',
+            'confirmationStatus',
+            'resumeId',
+            'createdAt',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'uid',
+            'skill',
+            'sourceSection',
+            'evidenceType',
+            'projectName',
+            'description',
+            'evidenceUrl',
+            'evidenceText',
+            'assessmentState',
+            'assessmentExplanation',
+            'confirmationStatus',
+            'resumeId',
+            'createdAt',
+            'updatedAt'
+          ]) &&
+          isValidEvidenceItem(incoming(), uid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentProfile(uid);
+
+        allow update: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(evidenceId) &&
+          isValidEvidenceItem(incoming(), uid) &&
+          incoming().uid == existing().uid &&
+          incoming().resumeId == existing().resumeId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'confirmationStatus',
+              'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'skill',
+              'sourceSection',
+              'evidenceType',
+              'projectName',
+              'description',
+              'evidenceUrl',
+              'evidenceText',
+              'assessmentState',
+              'assessmentExplanation',
+              'confirmationStatus',
+              'updatedAt'
+            ])
+          ) &&
+          hasParentProfile(uid);
+
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(evidenceId);
+      }
+
+      // Saved jobs subcollection (user-owned real job snapshots; create/delete only)
+      match /savedJobs/{jobId} {
+        allow get: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(jobId);
+        allow list: if isVerifiedOwner(uid) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(jobId) &&
+          incoming().keys().hasAll([
+            'uid',
+            'provider',
+            'sourceName',
+            'externalJobId',
+            'title',
+            'company',
+            'location',
+            'jobType',
+            'experienceLevel',
+            'requiredSkills',
+            'descriptionSnippet',
+            'applicationUrl',
+            'retrievedAt',
+            'savedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'uid',
+            'provider',
+            'sourceName',
+            'externalJobId',
+            'title',
+            'company',
+            'location',
+            'jobType',
+            'experienceLevel',
+            'requiredSkills',
+            'descriptionSnippet',
+            'applicationUrl',
+            'retrievedAt',
+            'savedAt'
+          ]) &&
+          isValidSavedJob(incoming(), uid) &&
+          incoming().savedAt == request.time &&
+          hasParentProfile(uid);
+
+        allow update: if false;
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(jobId);
+      }
+
+      // Applications subcollection
+      match /applications/{applicationId} {
+        allow get: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(applicationId);
+        allow list: if isVerifiedOwner(uid) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(applicationId) &&
+          incoming().keys().hasAll([
+            'uid',
+            'externalJobId',
+            'company',
+            'role',
+            'applicationUrl',
+            'status',
+            'notes',
+            'nextFollowUpDate',
+            'appliedAt',
+            'createdAt',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'uid',
+            'externalJobId',
+            'company',
+            'role',
+            'applicationUrl',
+            'status',
+            'notes',
+            'nextFollowUpDate',
+            'appliedAt',
+            'createdAt',
+            'updatedAt'
+          ]) &&
+          isValidJobApplication(incoming(), uid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentProfile(uid);
+
+        allow update: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(applicationId) &&
+          isValidJobApplication(incoming(), uid) &&
+          incoming().uid == existing().uid &&
+          incoming().externalJobId == existing().externalJobId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'company',
+              'role',
+              'applicationUrl',
+              'status',
+              'notes',
+              'nextFollowUpDate',
+              'appliedAt',
+              'updatedAt'
+            ])
+          ) &&
+          hasParentProfile(uid);
+
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(applicationId);
+      }
+
+      // Roadmaps subcollection
+      match /roadmaps/{roadmapId} {
+        allow get: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(roadmapId);
+        allow list: if isVerifiedOwner(uid) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(roadmapId) &&
+          incoming().keys().hasAll([
+            'uid',
+            'targetRole',
+            'targetJobIds',
+            'tasks',
+            'completedTaskCount',
+            'totalTaskCount',
+            'createdAt',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'uid',
+            'targetRole',
+            'targetJobIds',
+            'tasks',
+            'completedTaskCount',
+            'totalTaskCount',
+            'createdAt',
+            'updatedAt'
+          ]) &&
+          isValidCareerRoadmap(incoming(), uid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentProfile(uid);
+
+        allow update: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(roadmapId) &&
+          isValidCareerRoadmap(incoming(), uid) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'tasks',
+            'completedTaskCount',
+            'totalTaskCount',
+            'updatedAt'
+          ]) &&
+          hasParentProfile(uid);
+
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(roadmapId);
+      }
+
+      // Activity subcollection (append-only, deletable by owner for privacy wipe)
+      match /activity/{activityId} {
+        allow get: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(activityId);
+        allow list: if isVerifiedOwner(uid) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(activityId) &&
+          incoming().keys().hasAll(['uid', 'action', 'relatedEntity', 'timestamp']) &&
+          incoming().keys().hasOnly(['uid', 'action', 'relatedEntity', 'timestamp']) &&
+          isValidActivityEvent(incoming(), uid) &&
+          incoming().timestamp == request.time &&
+          hasParentProfile(uid);
+
+        allow update: if false;
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(activityId);
+      }
+
+      // Privacy preferences subcollection (functional user-owned settings)
+      match /privacyPreferences/{prefId} {
+        allow get: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(prefId);
+        allow list: if isVerifiedOwner(uid) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(prefId) &&
+          prefId == 'settings' &&
+          incoming().keys().hasAll([
+            'uid',
+            'defaultResumeRetention',
+            'allowAiProcessingByDefault',
+            'recordActivityHistory',
+            'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'uid',
+            'defaultResumeRetention',
+            'allowAiProcessingByDefault',
+            'recordActivityHistory',
+            'updatedAt'
+          ]) &&
+          isValidPrivacyPreferences(incoming(), uid) &&
+          incoming().updatedAt == request.time &&
+          hasParentProfile(uid);
+
+        allow update: if isVerifiedOwner(uid) &&
+          isValidId(uid) &&
+          isValidId(prefId) &&
+          prefId == 'settings' &&
+          isValidPrivacyPreferences(incoming(), uid) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'defaultResumeRetention',
+            'allowAiProcessingByDefault',
+            'recordActivityHistory',
+            'updatedAt'
+          ]) &&
+          hasParentProfile(uid);
+
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(prefId);
+      }
+    }
+  }
+}

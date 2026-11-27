@@ -1,0 +1,577 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user career profile stored strictly under users/{uid}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Authenticated Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User full name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address from Firebase Auth.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Email verification status synchronized with Firebase Auth."
+        },
+        "targetRole": {
+          "type": "string",
+          "description": "Primary target engineering role (e.g., Backend Developer Intern).",
+          "maxLength": 100
+        },
+        "experienceLevel": {
+          "type": "string",
+          "description": "Current career stage.",
+          "enum": ["", "student", "fresher", "entry_level"]
+        },
+        "preferredLocations": {
+          "type": "array",
+          "description": "Up to 10 preferred Indian cities or regions."
+        },
+        "preferredJobTypes": {
+          "type": "array",
+          "description": "Up to 5 preferred opportunity types (internship, fresher, entry_level)."
+        },
+        "remotePreference": {
+          "type": "string",
+          "description": "Work arrangement preference.",
+          "enum": ["", "any", "remote", "hybrid", "onsite"]
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Whether the user completed or skipped initial Career Setup."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile document was last modified."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "emailVerified",
+        "targetRole",
+        "experienceLevel",
+        "preferredLocations",
+        "preferredJobTypes",
+        "remotePreference",
+        "onboardingCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ResumeRecord": {
+      "title": "ResumeRecord",
+      "description": "Structured parsed resume metadata, extracted sections, and retention metadata owned by the user. Raw binaries are never stored.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": [
+            "application/pdf",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          ]
+        },
+        "fileSizeBytes": {
+          "type": "integer"
+        },
+        "extractedSkills": {
+          "type": "array"
+        },
+        "sectionSummary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "education": {
+          "type": "array"
+        },
+        "projects": {
+          "type": "array"
+        },
+        "internships": {
+          "type": "array"
+        },
+        "experience": {
+          "type": "array"
+        },
+        "certifications": {
+          "type": "array"
+        },
+        "achievements": {
+          "type": "array"
+        },
+        "extractedTextPreview": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "retentionMode": {
+          "type": "string",
+          "enum": ["structured_only", "include_redacted_text"]
+        },
+        "extractionMethod": {
+          "type": "string",
+          "enum": ["deterministic", "gemini_redacted"]
+        },
+        "redactionCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "fileName",
+        "mimeType",
+        "fileSizeBytes",
+        "extractedSkills",
+        "sectionSummary",
+        "education",
+        "projects",
+        "internships",
+        "experience",
+        "certifications",
+        "achievements",
+        "extractedTextPreview",
+        "retentionMode",
+        "extractionMethod",
+        "redactionCount",
+        "createdAt"
+      ]
+    },
+    "EvidenceItem": {
+      "title": "EvidenceItem",
+      "description": "Individual editable skill or claim evidence entry linking a skill to a resume section or verifiable artifact with user confirmation status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "skill": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "sourceSection": {
+          "type": "string",
+          "enum": [
+            "technical_skills",
+            "projects",
+            "internships",
+            "experience",
+            "education",
+            "certifications",
+            "achievements",
+            "manual"
+          ]
+        },
+        "evidenceType": {
+          "type": "string",
+          "enum": ["project", "internship", "coursework", "open_source", "resume_bullet", "other"]
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "evidenceUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "evidenceText": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "assessmentState": {
+          "type": "string",
+          "enum": ["SUPPORTED", "CLAIMED_BUT_WEAK", "ABSENT"]
+        },
+        "assessmentExplanation": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "confirmationStatus": {
+          "type": "string",
+          "enum": ["unreviewed", "confirmed", "edited"]
+        },
+        "resumeId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "skill",
+        "sourceSection",
+        "evidenceType",
+        "projectName",
+        "description",
+        "evidenceUrl",
+        "evidenceText",
+        "assessmentState",
+        "assessmentExplanation",
+        "confirmationStatus",
+        "resumeId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedJob": {
+      "title": "SavedJob",
+      "description": "User-saved real job snapshot with source attribution, extracted skills, and retrieval timestamp.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "sourceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "externalJobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "company": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "jobType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "experienceLevel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "requiredSkills": {
+          "type": "array",
+          "description": "Up to 25 required technical skills extracted from the live job description."
+        },
+        "descriptionSnippet": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "applicationUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "retrievedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "provider",
+        "sourceName",
+        "externalJobId",
+        "title",
+        "company",
+        "location",
+        "jobType",
+        "experienceLevel",
+        "requiredSkills",
+        "descriptionSnippet",
+        "applicationUrl",
+        "retrievedAt",
+        "savedAt"
+      ]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "User-tracked job application record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "externalJobId": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "company": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "applicationUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "interested",
+            "saved",
+            "applied",
+            "assessment",
+            "interview",
+            "rejected",
+            "offer",
+            "withdrawn"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "nextFollowUpDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "appliedAt": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "externalJobId",
+        "company",
+        "role",
+        "applicationUrl",
+        "status",
+        "notes",
+        "nextFollowUpDate",
+        "appliedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CareerRoadmap": {
+      "title": "CareerRoadmap",
+      "description": "Job-grounded skill improvement roadmap owned by the user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetRole": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "targetJobIds": {
+          "type": "array"
+        },
+        "tasks": {
+          "type": "array"
+        },
+        "completedTaskCount": {
+          "type": "integer"
+        },
+        "totalTaskCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "targetRole",
+        "targetJobIds",
+        "tasks",
+        "completedTaskCount",
+        "totalTaskCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityEvent": {
+      "title": "ActivityEvent",
+      "description": "Audit log of real user career actions.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "relatedEntity": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "action", "relatedEntity", "timestamp"]
+    },
+    "PrivacyPreferences": {
+      "title": "PrivacyPreferences",
+      "description": "Functional user-owned privacy preferences stored under users/{uid}/privacyPreferences/settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "defaultResumeRetention": {
+          "type": "string",
+          "enum": ["structured_only", "include_redacted_text"],
+          "description": "Default retention mode preselected on Resume Upload."
+        },
+        "allowAiProcessingByDefault": {
+          "type": "boolean",
+          "description": "Whether optional AI processing checkboxes default to enabled on Resume Upload and Job Gap Analysis."
+        },
+        "recordActivityHistory": {
+          "type": "boolean",
+          "description": "Whether EvidenceLens records manual workspace activity entries under users/{uid}/activity."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "defaultResumeRetention",
+        "allowAiProcessingByDefault",
+        "recordActivityHistory",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile document. Owner-read and owner-write only (verified email required)."
+    },
+    "/users/{uid}/resumes/{resumeId}": {
+      "schema": { "$ref": "#/entities/ResumeRecord" },
+      "description": "Structured parsed resume records owned by users/{uid}."
+    },
+    "/users/{uid}/evidence/{evidenceId}": {
+      "schema": { "$ref": "#/entities/EvidenceItem" },
+      "description": "Skill evidence items owned by users/{uid}."
+    },
+    "/users/{uid}/savedJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/SavedJob" },
+      "description": "Saved job snapshots owned by users/{uid}."
+    },
+    "/users/{uid}/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/JobApplication" },
+      "description": "Job application tracker records owned by users/{uid}."
+    },
+    "/users/{uid}/roadmaps/{roadmapId}": {
+      "schema": { "$ref": "#/entities/CareerRoadmap" },
+      "description": "Skill improvement roadmaps owned by users/{uid}."
+    },
+    "/users/{uid}/activity/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityEvent" },
+      "description": "User career activity entries owned by users/{uid}."
+    },
+    "/users/{uid}/privacyPreferences/{prefId}": {
+      "schema": { "$ref": "#/entities/PrivacyPreferences" },
+      "description": "Functional user-owned privacy preferences stored under users/{uid}."
+    }
+  }
+}

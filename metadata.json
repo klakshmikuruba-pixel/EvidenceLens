@@ -1,0 +1,6 @@
+{
+  "name": "EvidenceLens",
+  "description": "Evidence-based career action platform for CSE/IT students and fresh graduates: connect real jobs to verified skill evidence, honest gap analysis, and practical project roadmaps.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
